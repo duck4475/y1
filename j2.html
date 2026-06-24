@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>어업 생산량 현황 대시보드</title>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts (Noto Sans KR) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #0B3C5D;
+            --secondary-color: #328CC1;
+            --accent-color: #D9B310;
+            --bg-color: #F4F7F9;
+            --card-bg: #FFFFFF;
+            --text-color: #1D2731;
+            --text-light: #666666;
+            --border-color: #E1E8ED;
+            --highlight-color: #E05353;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+
+        .dashboard-container {
+            width: 100%;
+            max-width: 1600px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            padding: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 헤더 스타일 및 애니메이션 공간 */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 20px;
+            margin-bottom: 25px;
+            position: relative;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        /* 정부로고 스타일 SVG 구현 */
+        .mof-logo {
+            width: 50px;
+            height: 50px;
+        }
+
+        .title-area h1 {
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--primary-color);
+            letter-spacing: -0.5px;
+        }
+
+        .title-area p {
+            font-size: 14px;
+            color: var(--text-light);
+            margin-top: 4px;
+        }
+
+        /* 애니메이션 영역 */
+        .animation-container {
+            position: relative;
+            width: 400px;
+            height: 60px;
+            overflow: hidden;
+            border-bottom: 2px dashed #A5D6A7;
+            background: linear-gradient(to top, #E3F2FD, transparent);
+            border-radius: 8px;
+        }
+
+        /* 파도 효과 대신 바다 하단 라인 */
+        .sea-floor {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 10px;
+            background-color: #29B6F6;
+            opacity: 0.3;
+        }
+
+        /* 어선 애니메이션 */
+        .fishing-boat {
+            position: absolute;
+            bottom: 4px;
+            left: -60px;
+            width: 45px;
+            height: 45px;
+            animation: sail 14s linear infinite;
+        }
+
+        @keyframes sail {
+            0% { left: -60px; transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-3px) rotate(3deg); }
+            100% { left: 100%; transform: translateY(0) rotate(0deg); }
+        }
+
+        /* 물고기 애니메이션 */
+        .fish-group {
+            position: absolute;
+            bottom: 10px;
+            right: -30px;
+            width: 20px;
+            height: 15px;
+            animation: swim 9s linear infinite;
+        }
+        
+        .fish-2 {
+            animation-delay: 3s;
+            animation-duration: 11s;
+            bottom: 22px;
+        }
+
+        @keyframes swim {
+            0% { right: -30px; transform: scaleX(1) translateY(0); }
+            100% { right: 110%; transform: scaleX(1) translateY(-5px); }
+        }
+
+        /* 필터 섹션 */
+        .filter-section {
+            background-color: #F8FAFC;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 15px 20px;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .filter-title {
+            font-weight: 700;
+            font-size: 15px;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .filter-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .filter-control select {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: 1px solid #CBD5E1;
+            background-color: white;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-color);
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .filter-control select:focus {
+            border-color: var(--secondary-color);
+        }
+
+        /* KPI 카드 그리드 */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .kpi-card {
+            background: linear-gradient(135deg, #FFFFFF, #F8FAFC);
+            border: 1px solid var(--border-color);
+            border-left: 5px solid var(--secondary-color);
+            border-radius: 10px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+        }
+
+        .kpi-card.highlight-card {
+            border-left-color: var(--highlight-color);
+            background: linear-gradient(135deg, #FFFDFD, #FFF5F5);
+        }
+
+        .kpi-label {
+            font-size: 14px;
+            color: var(--text-light);
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .kpi-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        .kpi-card.highlight-card .kpi-value {
+            color: var(--highlight-color);
+        }
+
+        .kpi-sub {
+            font-size: 12px;
+            color: #888888;
+            margin-top: 6px;
+        }
+
+        /* 메인 콘텐츠 레이아웃 (차트 & 테이블) */
+        .main-content {
+            display: grid;
+            grid-template-columns: 3fr 2fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        @media (max-width: 1200px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 650px) {
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+            .animation-container {
+                width: 100%;
+            }
+        }
+
+        .chart-container-box {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--primary-color);
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid var(--primary-color);
+            padding-left: 10px;
+        }
+
+        .card-title .badge {
+            font-size: 11px;
+            background-color: #FFEAEA;
+            color: var(--highlight-color);
+            padding: 3px 8px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 280px;
+            width: 100%;
+        }
+
+        /* 데이터 테이블 스타일 */
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 645px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: right;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background-color: #F8FAFC;
+            color: var(--primary-color);
+            font-weight: 700;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        th:hover {
+            background-color: #E2E8F0;
+        }
+
+        th.sort-asc::after { content: ' ▲'; font-size: 10px; }
+        th.sort-desc::after { content: ' ▼'; font-size: 10px; }
+
+        th:first-child, td:first-child {
+            text-align: center;
+            font-weight: 600;
+        }
+
+        tbody tr:hover {
+            background-color: #F1F5F9;
+        }
+
+        tr.row-highlight {
+            background-color: #FFF5F5 !important;
+            font-weight: 600;
+        }
+
+        tr.row-highlight td {
+            color: var(--highlight-color);
+        }
+
+        tr.total-row {
+            background-color: #EDF4F9 !important;
+            font-weight: 700;
+            border-top: 2px solid var(--primary-color);
+            border-bottom: 2px solid var(--primary-color);
+        }
+        
+        tr.total-row td {
+            color: var(--primary-color);
+        }
+
+        .unit-info {
+            text-align: right;
+            font-size: 12px;
+            color: var(--text-light);
+            margin-bottom: 6px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-container">
+    <!-- 헤더 영역 -->
+    <header>
+        <div class="logo-area">
+            <!-- 해양수산부 컨셉 국장 마크 SVG -->
+            <svg class="mof-logo" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="45" fill="none" stroke="#0B3C5D" stroke-width="3"/>
+                <path d="M25,50 C25,35 40,30 50,50 C60,70 75,65 75,50" fill="none" stroke="#2196F3" stroke-width="5" stroke-linecap="round"/>
+                <path d="M25,60 C25,45 40,40 50,60 C60,80 75,75 75,60" fill="none" stroke="#00BCD4" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="50" cy="35" r="8" fill="#E53935"/>
+            </svg>
+            <div class="title-area">
+                <h1>어업 생산량 현황 대시보드</h1>
+                <p>해양수산부 | 국가승인통계 기반 정책보고서 (데이터 기간: 2001년 ~ 2013년)</p>
+            </div>
+        </div>
+        
+        <!-- 어선 및 물고기 애니메이션 공간 -->
+        <div class="animation-container">
+            <!-- 어선 SVG -->
+            <svg class="fishing-boat" viewBox="0 0 64 64">
+                <path d="M10,40 L54,40 L48,52 L16,52 Z" fill="#0B3C5D" />
+                <path d="M14,40 L18,25 L32,25 L32,40 Z" fill="#E0E0E0" />
+                <rect x="22" y="29" width="6" height="6" fill="#333" />
+                <line x1="40" y1="40" x2="40" y2="15" stroke="#555" stroke-width="2" />
+                <polygon points="40,15 55,20 40,25" fill="#E53935" />
+                <path d="M8,44 Q16,40 24,44 T40,44 T56,44" fill="none" stroke="#29B6F6" stroke-width="2" />
+            </svg>
+            <!-- 물고기 1 SVG -->
+            <svg class="fish-group fish-1" viewBox="0 0 24 24">
+                <path d="M2,12 C5,8 16,6 20,12 C16,18 5,16 2,12 Z" fill="#328CC1" />
+                <polygon points="20,12 24,8 24,16" fill="#328CC1" />
+                <circle cx="16" cy="11" r="1.5" fill="white" />
+            </svg>
+            <!-- 물고기 2 SVG -->
+            <svg class="fish-group fish-2" viewBox="0 0 24 24">
+                <path d="M2,12 C5,8 16,6 20,12 C16,18 5,16 2,12 Z" fill="#00ACC1" />
+                <polygon points="20,12 24,8 24,16" fill="#00ACC1" />
+                <circle cx="16" cy="11" r="1.5" fill="white" />
+            </svg>
+            <div class="sea-floor"></div>
+        </div>
+    </header>
+
+    <!-- 검색 및 필터 컨트롤 -->
+    <div class="filter-section">
+        <div class="filter-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+            </svg>
+            보고서 데이터 필터 설정
+        </div>
+        <div class="filter-control">
+            <label for="startYear" style="font-size: 13px; font-weight:600;">시작 연도:</label>
+            <select id="startYear" onchange="handleFilterChange()"></select>
+        </div>
+        <div class="filter-control">
+            <label for="endYear" style="font-size: 13px; font-weight:600;">종료 연도:</label>
+            <select id="endYear" onchange="handleFilterChange()"></select>
+        </div>
+        <div style="font-size: 12px; color: var(--text-light); margin-left: auto;">
+            * 필터 변경 시 요약 지표, 그래프, 테이블이 실시간 동기화됩니다.
+        </div>
+    </div>
+
+    <!-- KPI 요약 카드 -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-label">선택 기간 총 생산량</div>
+            <div class="kpi-value" id="kpi-total">0 <span style="font-size:14px; font-weight:normal;">천 M/T</span></div>
+            <div class="kpi-sub" id="kpi-total-sub">2001~2013 누적 합계</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">연평균 생산량</div>
+            <div class="kpi-value" id="kpi-avg">0 <span style="font-size:14px; font-weight:normal;">천 M/T</span></div>
+            <div class="kpi-sub">선택 기간내 연간 평균치</div>
+        </div>
+        <div class="kpi-card highlight-card">
+            <div class="kpi-label">최고 생산 연도 (고정 강조)</div>
+            <div class="kpi-value">2008년 <span style="font-size:16px; font-weight:bold;">(3,361)</span></div>
+            <div class="kpi-sub" style="color: var(--highlight-color);">전체 기간 중 최대 생산량 달성</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">최다 생산 품종 (누적)</div>
+            <div class="kpi-value" id="kpi-max-category">어류 <span style="font-size:14px; font-weight:normal;" id="kpi-max-cat-ratio">(42.5%)</span></div>
+            <div class="kpi-sub" id="kpi-max-cat-sub">총 생산량 중 가장 높은 비중</div>
+        </div>
+    </div>
+
+    <!-- 메인 대시보드 구조 -->
+    <div class="main-content">
+        <!-- 왼쪽 시각화 영역 -->
+        <div class="chart-container-box">
+            <!-- 차트 1 -->
+            <div class="card">
+                <div class="card-title">
+                    연도별 총 생산량(계) 추이 선 그래프
+                    <span class="badge">2008년 최고점 강조</span>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+            <!-- 차트 2 -->
+            <div class="card">
+                <div class="card-title">주요 품종 비교 (어류 vs 해조류 생산량 트렌드)</div>
+                <div class="chart-wrapper">
+                    <canvas id="compareChart"></canvas>
+                </div>
+            </div>
+            <!-- 차트 3 -->
+            <div class="card">
+                <div class="card-title">품종별 누적 생산량 비중 (파이 차트)</div>
+                <div class="chart-wrapper" style="height: 250px;">
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 오른쪽 데이터 테이블 영역 -->
+        <div class="card" style="display: flex; flex-direction: column;">
+            <div class="card-title">연도별 상세 어업생산량 통계표</div>
+            <div class="unit-info">(단위: 천 M/T)</div>
+            <div class="table-wrapper">
+                <table id="dataTable">
+                    <thead>
+                        <tr>
+                            <th onclick="sortTable(0)">연도</th>
+                            <th onclick="sortTable(1)">계</th>
+                            <th onclick="sortTable(2)">어류</th>
+                            <th onclick="sortTable(3)">패류</th>
+                            <th onclick="sortTable(4)">갑각류</th>
+                            <th onclick="sortTable(5)">연체동물</th>
+                            <th onclick="sortTable(6)">기타수산</th>
+                            <th onclick="sortTable(7)">해조류</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <!-- JS 데이터 바인딩 -->
+                    </tbody>
+                    <tfoot>
+                        <!-- 합계 행 내역 -->
+                        <tr class="total-row" id="tableFoot"></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // CSV 기반 원본 데이터 배열
+    const rawData = [
+        { "year": 2001, "total": 2665, "fish": 1467, "shellfish": 283, "crustacean": 74, "mollusk": 413, "other": 39, "seaweed": 388 },
+        { "year": 2002, "total": 2476, "fish": 1202, "shellfish": 272, "crustacean": 72, "mollusk": 394, "other": 27, "seaweed": 508 },
+        { "year": 2003, "total": 2487, "fish": 1144, "shellfish": 403, "crustacean": 89, "mollusk": 379, "other": 15, "seaweed": 457 },
+        { "year": 2004, "total": 2519, "fish": 1157, "shellfish": 410, "crustacean": 85, "mollusk": 306, "other": 15, "seaweed": 546 },
+        { "year": 2005, "total": 2714, "fish": 1265, "shellfish": 409, "crustacean": 92, "mollusk": 295, "other": 16, "seaweed": 636 },
+        { "year": 2006, "total": 3032, "fish": 1261, "shellfish": 474, "crustacean": 110, "mollusk": 392, "other": 17, "seaweed": 778 },
+        { "year": 2007, "total": 3275, "fish": 1330, "shellfish": 555, "crustacean": 124, "mollusk": 432, "other": 23, "seaweed": 811 },
+        { "year": 2008, "total": 3361, "fish": 1448, "shellfish": 428, "crustacean": 126, "mollusk": 402, "other": 23, "seaweed": 935 },
+        { "year": 2009, "total": 3182, "fish": 1425, "shellfish": 420, "crustacean": 132, "mollusk": 312, "other": 24, "seaweed": 870 },
+        { "year": 2010, "total": 3111, "fish": 1331, "shellfish": 440, "crustacean": 147, "mollusk": 256, "other": 22, "seaweed": 915 },
+        { "year": 2011, "total": 3256, "fish": 1356, "shellfish": 467, "crustacean": 130, "mollusk": 269, "other": 28, "seaweed": 1007 },
+        { "year": 2012, "total": 3183, "fish": 1268, "shellfish": 433, "crustacean": 135, "mollusk": 293, "other": 23, "seaweed": 1032 },
+        { "year": 2013, "total": 3135, "fish": 1195, "shellfish": 346, "crustacean": 149, "mollusk": 282, "other": 23, "seaweed": 1140 }
+    ];
+
+    // 글로벌 상태값 변수
+    let filteredData = [...rawData];
+    let currentSortColumn = 0; // 기본 연도 정렬
+    let currentSortDirection = 'asc'; // 기본 오름차순
+
+    // 차트 객체 레퍼런스
+    let trendChart, compareChart, pieChart;
+
+    // 초기화 함수
+    window.onload = function() {
+        initFilters();
+        updateDashboard();
+    };
+
+    // 필터 드롭다운 구성
+    function initFilters() {
+        const startSelect = document.getElementById('startYear');
+        const endSelect = document.getElementById('endYear');
+        
+        const years = rawData.map(d => d.year);
+        const minYear = Math.min(...years);
+        const maxYear = Math.max(...years);
+
+        years.forEach(year => {
+            let opt1 = document.createElement('option');
+            opt1.value = year;
+            opt1.text = year + "년";
+            startSelect.appendChild(opt1);
+
+            let opt2 = document.createElement('option');
+            opt2.value = year;
+            opt2.text = year + "년";
+            if(year === maxYear) opt2.selected = true;
+            endSelect.appendChild(opt2);
+        });
+    }
+
+    // 필터 변경 시 핸들러
+    function handleFilterChange() {
+        const startYear = parseInt(document.getElementById('startYear').value);
+        const endYear = parseInt(document.getElementById('endYear').value);
+
+        if (startYear > endYear) {
+            alert("시작 연도는 종료 연도보다 클 수 없습니다.");
+            document.getElementById('startYear').value = Math.min(...filteredData.map(d=>d.year));
+            return;
+        }
+
+        // 필터링 적용
+        filteredData = rawData.filter(d => d.year >= startYear && d.year <= endYear);
+        
+        // 데이터 정렬 유지 적용
+        applySort();
+        
+        // 대시보드 갱신
+        updateDashboard();
+    }
+
+    // 대시보드 일괄 업데이트
+    function updateDashboard() {
+        calculateKPI();
+        renderTable();
+        renderCharts();
+    }
+
+    // KPI 카드 연산 및 반영
+    function calculateKPI() {
+        if(filteredData.length === 0) return;
+
+        let totalSum = 0;
+        let fishSum = 0;
+        let shellfishSum = 0;
+        let crustaceanSum = 0;
+        let molluskSum = 0;
+        let otherSum = 0;
+        let seaweedSum = 0;
+
+        filteredData.forEach(d => {
+            totalSum += d.total;
+            fishSum += d.fish;
+            shellfishSum += d.shellfish;
+            crustaceanSum += d.crustacean;
+            molluskSum += d.mollusk;
+            otherSum += d.other;
+            seaweedSum += d.seaweed;
+        });
+
+        const avgProd = totalSum / filteredData.length;
+
+        // KPI 값 입력
+        document.getElementById('kpi-total').innerHTML = totalSum.toLocaleString() + ' <span style="font-size:14px; font-weight:normal;">천 M/T</span>';
+        document.getElementById('kpi-avg').innerHTML = Math.round(avgProd).toLocaleString() + ' <span style="font-size:14px; font-weight:normal;">천 M/T</span>';
+        
+        const startY = document.getElementById('startYear').value;
+        const endY = document.getElementById('endYear').value;
+        document.getElementById('kpi-total-sub').innerText = `${startY} ~ ${endY} 누적 합계`;
+
+        // 품종별 누적 최고치 계산
+        const categories = [
+            { name: '어류', value: fishSum },
+            { name: '패류', value: shellfishSum },
+            { name: '갑각류', value: crustaceanSum },
+            { name: '연체동물', value: molluskSum },
+            { name: '기타수산동물', value: otherSum },
+            { name: '해조류', value: seaweedSum }
+        ];
+        
+        categories.sort((a,b) => b.value - a.value);
+        const topCat = categories[0];
+        const ratio = ((topCat.value / totalSum) * 100).toFixed(1);
+
+        document.getElementById('kpi-max-category').innerHTML = topCat.name + ` <span style="font-size:14px; font-weight:normal;">(${ratio}%)</span>`;
+        document.getElementById('kpi-max-cat-sub').innerText = `해당 기간 누적 ${topCat.value.toLocaleString()} 천 M/T 생산`;
+    }
+
+    // 테이블 렌더링
+    function renderTable() {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+
+        filteredData.forEach(row => {
+            const tr = document.createElement('tr');
+            if(row.year === 2008) {
+                tr.className = 'row-highlight'; // 2008년 최고 생산 연도 행 강조
+            }
+
+            tr.innerHTML = `
+                <td>${row.year}년</td>
+                <td style="font-weight:600; background-color:#FDFDFD;">${row.total.toLocaleString()}</td>
+                <td>${row.fish.toLocaleString()}</td>
+                <td>${row.shellfish.toLocaleString()}</td>
+                <td>${row.crustacean.toLocaleString()}</td>
+                <td>${row.mollusk.toLocaleString()}</td>
+                <td>${row.other.toLocaleString()}</td>
+                <td>${row.seaweed.toLocaleString()}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        // 합계 행 계산 및 출력
+        let sums = { total:0, fish:0, shellfish:0, crustacean:0, mollusk:0, other:0, seaweed:0 };
+        filteredData.forEach(r => {
+            sums.total += r.total;
+            sums.fish += r.fish;
+            sums.shellfish += r.shellfish;
+            sums.crustacean += r.crustacean;
+            sums.mollusk += r.mollusk;
+            sums.other += r.other;
+            sums.seaweed += r.seaweed;
+        });
+
+        const tfoot = document.getElementById('tableFoot');
+        tfoot.innerHTML = `
+            <td style="text-align:center;">합계</td>
+            <td>${sums.total.toLocaleString()}</td>
+            <td>${sums.fish.toLocaleString()}</td>
+            <td>${sums.shellfish.toLocaleString()}</td>
+            <td>${sums.crustacean.toLocaleString()}</td>
+            <td>${sums.mollusk.toLocaleString()}</td>
+            <td>${sums.other.toLocaleString()}</td>
+            <td>${sums.seaweed.toLocaleString()}</td>
+        `;
+    }
+
+    // 테이블 정렬 시스템
+    function sortTable(columnIndex) {
+        const thElements = document.querySelectorAll('th');
+        
+        if (currentSortColumn === columnIndex) {
+            currentSortDirection = currentSortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+            currentSortColumn = columnIndex;
+            currentSortDirection = 'asc';
+        }
+
+        // 헤더 클래스 정리
+        thElements.forEach((th, idx) => {
+            th.className = '';
+            if(idx === columnIndex) {
+                th.className = currentSortDirection === 'asc' ? 'sort-asc' : 'sort-desc';
+            }
+        });
+
+        applySort();
+        renderTable();
+    }
+
+    function applySort() {
+        const keys = ['year', 'total', 'fish', 'shellfish', 'crustacean', 'mollusk', 'other', 'seaweed'];
+        const currentKey = keys[currentSortColumn];
+
+        filteredData.sort((a, b) => {
+            let valA = a[currentKey];
+            let valB = b[currentKey];
+            
+            if(currentSortDirection === 'asc') {
+                return valA - valB;
+            } else {
+                return valB - valA;
+            }
+        });
+    }
+
+    // 차트 생성 및 업데이트
+    function renderCharts() {
+        // 차트용 시간순 데이터 정렬 사본 만들기 (정렬 기능이 차트에 영향을 주지 않도록 시간순 고정)
+        const chartData = [...filteredData].sort((a,b) => a.year - b.year);
+        const labels = chartData.map(d => d.year + "년");
+
+        // 1. 연도별 총 생산량 선 그래프
+        const totals = chartData.map(d => d.total);
+        
+        // 2008년 하이라이트를 위한 포인트 스타일 매핑
+        const pointBackgroundColors = chartData.map(d => d.year === 2008 ? '#E05353' : '#328CC1');
+        const pointRadii = chartData.map(d => d.year === 2008 ? 8 : 4);
+        const pointHoverRadii = chartData.map(d => d.year === 2008 ? 10 : 6);
+
+        if (trendChart) trendChart.destroy();
+        const ctx1 = document.getElementById('trendChart').getContext('2d');
+        trendChart = new Chart(ctx1, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '총 생산량(계)',
+                    data: totals,
+                    borderColor: '#0B3C5D',
+                    backgroundColor: 'rgba(50, 140, 193, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.1,
+                    pointBackgroundColor: pointBackgroundColors,
+                    pointBorderColor: chartData.map(d => d.year === 2008 ? '#FFFFFF' : '#0B3C5D'),
+                    pointBorderWidth: 2,
+                    pointRadius: pointRadii,
+                    pointHoverRadius: pointHoverRadii
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        grid: { color: '#E1E8ED' }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // 2. 어류 vs 해조류 비교 차트
+        const fishData = chartData.map(d => d.fish);
+        const seaweedData = chartData.map(d => d.seaweed);
+
+        if (compareChart) compareChart.destroy();
+        const ctx2 = document.getElementById('compareChart').getContext('2d');
+        compareChart = new Chart(ctx2, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: '어류 생산량',
+                        data: fishData,
+                        backgroundColor: '#328CC1',
+                        borderRadius: 4
+                    },
+                    {
+                        label: '해조류 생산량',
+                        data: seaweedData,
+                        backgroundColor: '#00ACC1',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top', labels: { boxWidth: 12, font: { size: 12 } } }
+                },
+                scales: {
+                    y: { grid: { color: '#E1E8ED' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // 3. 품종별 누적 생산량 비중 파이 차트
+        let sums = { fish:0, shellfish:0, crustacean:0, mollusk:0, other:0, seaweed:0 };
+        chartData.forEach(r => {
+            sums.fish += r.fish;
+            sums.shellfish += r.shellfish;
+            sums.crustacean += r.crustacean;
+            sums.mollusk += r.mollusk;
+            sums.other += r.other;
+            sums.seaweed += r.seaweed;
+        });
+
+        if (pieChart) pieChart.destroy();
+        const ctx3 = document.getElementById('pieChart').getContext('2d');
+        pieChart = new Chart(ctx3, {
+            type: 'doughnut',
+            data: {
+                labels: ['어류', '패류', '갑각류', '연체동물', '기타수산동물', '해조류'],
+                datasets: [{
+                    data: [sums.fish, sums.shellfish, sums.crustacean, sums.mollusk, sums.other, sums.seaweed],
+                    backgroundColor: [
+                        '#0B3C5D', // 어류
+                        '#328CC1', // 패류
+                        '#9A1750', // 갑각류
+                        '#E36255', // 연체동물
+                        '#A8DADC', // 기타수산동물
+                        '#00ACC1'  // 해조류
+                    ],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: { boxWidth: 12, font: { size: 12 } }
+                    }
+                }
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
